@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from urllib.parse import urlparse
@@ -18,8 +18,29 @@ def health():
     return {"ok": True}
 
 
+@app.get("/api/health")
+def api_health():
+    return {"ok": True, "status": "online", "engine": "yt-dlp " + yt_dlp.version.__version__}
+
+
 @app.get("/api/info")
-def info(url: str):
+def info_get(url: str):
+    return get_info(url)
+
+
+@app.post("/api/info")
+async def info_post(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    url = (body.get("url") or "").strip()
+    if not url:
+        raise HTTPException(400, "url missing")
+    return get_info(url)
+
+
+def get_info(url: str):
     if IMG.search(url):
         name = url.split("/")[-1].split("?")[0] or "image"
         return {"title": name, "thumbnail": url, "formats": [], "images": [url]}
